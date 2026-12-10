@@ -380,7 +380,7 @@ function needDb(){ if(!S.db){ toast("Saving isn't available right now."); return
 function needProfile(){ if(!needDb()) return false; if(!prof(S.uid)){ openProfile(); return false; } return true; }
 function banner(t){ const b=$("banner"); if(t){ b.textContent=t; b.classList.remove("hidden"); } else b.classList.add("hidden"); }
 async function dbWrite(fn){ try { await fn(); return true; } catch(e){ console.error(e);
-  toast(e && e.code==="quota_exceeded" ? "Storage is full — delete some old items first." : "Couldn't save. Try again."); return false; } }
+  toast(e && e.code==="quota_exceeded" ? "Storage is full — delete some old items first." : (e&&e.supa ? explainSupa(e.supa) : "Couldn't save. Try again.")); return false; } }
 
 // ---------- clock ----------
 function tickClock(){
@@ -1104,11 +1104,26 @@ function localUid(){
   return id;
 }
 
+function explainSupa(err){
+  const m=((err&&err.message)||String(err||"")).toLowerCase(), c=err&&err.code;
+  if (c==="42P01"||c==="PGRST205"||m.includes("hub_docs")&&(m.includes("does not exist")||m.includes("could not find")))
+    return "Supabase is connected, but the hub_docs table is missing. Run supabase-setup.sql in Supabase → SQL Editor, then reload.";
+  if (c==="42501"||m.includes("row-level security")||m.includes("permission denied"))
+    return "Supabase blocked saving (permissions). Run supabase-setup.sql again in the SQL Editor, then reload.";
+  if (m.includes("invalid api key")||m.includes("no api key")||m.includes("jwt")||c==="401")
+    return "Supabase rejected the key. Check SUPABASE_ANON_KEY in index.html (use the anon/publishable key).";
+  if (m.includes("failed to fetch")||m.includes("networkerror"))
+    return "Couldn't reach Supabase. Check SUPABASE_URL in index.html, and that the project isn't paused.";
+  return "Supabase error: "+((err&&err.message)||err);
+}
+let supaShown="";
+function supaProblem(msg){ if (supaShown===msg) return; supaShown=msg; banner(msg); }
 async function supaConnect(){
   const lib=await loadSupabaseLib();
   const sb=lib.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {realtime:{params:{eventsPerSecond:40}}});
   const uid=localUid();
   const T="hub_docs";
+  { const {error}=await sb.from(T).select("id").limit(1); if (error){ const e=new Error(explainSupa(error)); e.friendly=true; throw e; } }
   const split=p=>{ const i=p.indexOf("/"); return [p.slice(0,i), p.slice(i+1)]; };
   const freeze=d=>Object.freeze(JSON.parse(JSON.stringify(d||{})));
 
@@ -1118,9 +1133,11 @@ async function supaConnect(){
     const row = pl.eventType==="DELETE" ? pl.old : pl.new; if (!row || !row.coll) return;
     (listeners[row.coll]||[]).forEach(fn=>fn(pl.eventType, row.id, pl.eventType==="DELETE"?null:row.data));
   });
-  const live=new Promise(res=>changes.subscribe(st=>{ if (st==="SUBSCRIBED") res(); }));
+  const live=new Promise(res=>{ changes.subscribe((st,err)=>{ if (st==="SUBSCRIBED") res();
+    else if (st==="CHANNEL_ERROR"||st==="TIMED_OUT"){ console.error("Supabase live updates:",st,err); res(); supaProblem("Live updates aren't connecting ("+st+"). Saving still works, but reload to see new stuff."); } });
+    setTimeout(res,4000); });
   function listen(coll, fn){ (listeners[coll] ||= new Set()).add(fn); return ()=>listeners[coll].delete(fn); }
-  async function check(q){ const {data,error}=await q; if (error) throw new Error(error.message); return data; }
+  async function check(q){ const {data,error}=await q; if (error){ supaProblem(explainSupa(error)); const e=new Error(error.message); e.supa=error; throw e; } return data; }
 
   function docRef(path){
     const [coll,id]=split(path);
@@ -1240,7 +1257,7 @@ async function initSupabase(){
     S.db=c.db; S.uid=c.uid; banner("");
     wireRoom(c.room);
     startData(c.db);
-  } catch(e){ console.error(e); goNoConn("Couldn't connect to Supabase. Check the URL and key in index.html, and that the hub_docs table exists."); }
+  } catch(e){ console.error(e); goNoConn(e&&e.friendly ? e.message : (e&&/load supabase/i.test(e.message) ? "Couldn't load the Supabase library (cdn.jsdelivr.net). Check your internet or ad blocker, then reload." : explainSupa(e))); }
 }
 async function initClaude(){
   banner("");
