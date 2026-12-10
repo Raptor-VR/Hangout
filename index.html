@@ -412,7 +412,14 @@ function renderAll(){
   if (view==="notes") renderNotes();
   if (view==="calendar") renderCalendar();
   if (view==="games") renderGamesData();
+  noConnFix();
 }
+// when the page can't reach saved data, swap the endless "Loading…" for a clear message
+function noConnFix(){
+  if (!S.noConn) return;
+  document.querySelectorAll(".empty, #tttStatus, #chessStatus").forEach(e=>{ if (/^Loading/.test(e.textContent.trim())) e.textContent="Couldn't load saved stuff — see the message at the top."; });
+}
+function goNoConn(msg){ S.noConn=true; banner(msg); noConnFix(); new MutationObserver(noConnFix).observe(document.querySelector("main")||document.body,{childList:true,subtree:true}); }
 
 // ---------- profile ----------
 function renderMe(){
@@ -1090,14 +1097,17 @@ function sub(query, key, map, after){
 const str=(v,n)=>typeof v==="string"?v.slice(0,n):"";
 async function init(){
   route();
-  if (!window.claude || !window.claude.use){ banner("Saving and multiplayer aren't available in this preview. Open the published page to use them."); return; }
+  // the Claude connection can arrive a moment after the page starts, so wait for it instead of giving up straight away
+  for (let i=0; i<150 && !(window.claude && window.claude.use); i++) await new Promise(r=>setTimeout(r,100));
+  if (!window.claude || !window.claude.use){ goNoConn("Couldn't connect to saving. Try reloading the page, or open it from its own link."); return; }
+  banner("");
   claude.use("room").then(room=>{ if(!room) return; S.room=room;
     room.presence({here:1}).catch(()=>{});
     room.onPeers(ch=>{ const n=new Set(ch.peers.filter(p=>p.kind==="viewer").map(p=>p.by||p.peer)).size; $("onlineCount").textContent = n>1 ? n+" online" : "just you"; renderFlying(); }, ()=>{});
   });
   const [db,user] = await Promise.all([claude.use("db"),claude.use("user")]);
   S.db=db; S.user=user;
-  if (!db){ banner("Saved data isn't available — make sure you're signed in to Claude."); return; }
+  if (!db){ goNoConn("Saved data isn't available — make sure you're signed in to Claude, then reload."); return; }
   if (user){ try { S.uid = await user.id(); } catch(e){} try { const c = await user.can("data.write"); if (c===false){ S.canWrite=false; banner("You can view everything here, but to post you need edit access — ask the owner to invite you."); } } catch(e){} }
   sub(db.collection("profiles"),"profiles",docs=>{ const m={}; for(const d of docs) m[d.id]={nick:str(d.nick,24)||"Someone",avatar:str(d.avatar,60000),color:d.color}; S.profiles=m; },
     snap=>{ if(!snap.metadata.fromCache && !S.profilesLoaded){ S.profilesLoaded=true; if(S.uid && S.canWrite && !S.profiles[S.uid]) openProfile(); } });
