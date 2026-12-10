@@ -45,16 +45,21 @@ h1{font-size:30px;margin:0 0 4px;letter-spacing:-.6px}h2{font-size:20px;margin:0
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px}
 .row{display:flex;gap:10px;align-items:center}
 .empty{color:var(--mute);text-align:center;padding:26px 10px;font-size:15px}
-@media (max-width:720px){header{flex-wrap:wrap}.clock{font-size:12px;padding:5px 9px}nav{order:3;flex-basis:100%}.online{display:none}}
+@media (max-width:720px){header{flex-wrap:wrap;padding:10px 12px;gap:10px}.logo{font-size:18px}.clock{font-size:12px;padding:5px 9px}.online{display:none}
+  .me-chip{margin-left:auto;max-width:45vw}#meNick{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  nav{order:3;flex-basis:100%;display:grid;grid-template-columns:repeat(5,1fr);gap:4px;overflow:visible}
+  nav a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;font-size:11px;text-align:center}
+  nav a .ni{font-size:19px;line-height:1}
+  main{padding:16px 12px 50px}h1{font-size:25px}}
 </style>
 <header>
   <div class="logo">✦ <b>Hangout</b></div>
   <nav id="nav">
-    <a href="#home" data-v="home">🏠 Home</a>
-    <a href="#messages" data-v="messages">💬 Messages</a>
-    <a href="#notes" data-v="notes">📝 Notes</a>
-    <a href="#games" data-v="games">🎮 Games</a>
-    <a href="#calendar" data-v="calendar">📅 Calendar</a>
+    <a href="#home" data-v="home"><span class="ni">🏠</span> <span>Home</span></a>
+    <a href="#messages" data-v="messages"><span class="ni">💬</span> <span>Messages</span></a>
+    <a href="#notes" data-v="notes"><span class="ni">📝</span> <span>Notes</span></a>
+    <a href="#games" data-v="games"><span class="ni">🎮</span> <span>Games</span></a>
+    <a href="#calendar" data-v="calendar"><span class="ni">📅</span> <span>Calendar</span></a>
   </nav>
   <div class="clock" id="topClock" title=""></div>
   <div class="online"><i></i><span id="onlineCount">just you</span></div>
@@ -189,6 +194,9 @@ canvas.game{width:100%;display:block;border-radius:12px;background:#070914;image
 .sq .dot{position:absolute;width:28%;height:28%;border-radius:50%;background:rgba(20,20,40,.35)}
 .sq .ring{position:absolute;inset:6%;border-radius:50%;border:4px solid rgba(20,20,40,.35)}
 .sq small{position:absolute;font-size:10px;font-weight:700;opacity:.7;color:#2b2140}.sq .rk{top:2px;left:3px}.sq .fl{bottom:1px;right:3px}
+.rotate-tip{display:none;font-size:13px;margin-bottom:8px}
+@media (max-width:720px) and (orientation:portrait){.rotate-tip{display:block}}
+@media (max-width:720px){.touch{flex-wrap:wrap}.touch button{padding:12px 14px;font-size:18px;flex:1 1 22%}.chat{height:calc(100vh - 210px);height:calc(100dvh - 210px)}}
 iframe.play{width:100%;height:520px;border:0;border-radius:12px;background:#fff}
 @media (max-width:900px){.gamepick{grid-template-columns:repeat(2,1fr)}.stage{grid-template-columns:1fr}}
 </style>
@@ -206,6 +214,7 @@ iframe.play{width:100%;height:520px;border:0;border-radius:12px;background:#fff}
     <div class="card" style="padding:10px">
       <div class="row" style="justify-content:space-between;margin-bottom:8px;flex-wrap:wrap"><span id="flyCount" class="mute" style="font-size:14px">Getting ready…</span>
         <div class="row"><button id="planeInvite">📣 Invite friends</button><button class="pri" id="planeFs">⛶ Fullscreen</button></div></div>
+      <div class="mute rotate-tip">📱 Tip: tap <b>Fullscreen</b> and turn your phone sideways for a bigger sky.</div>
       <div id="planeWrap"><button id="planeExitFs" class="hidden">✕ Exit fullscreen</button>
       <canvas id="planeCv" class="game" width="960" height="560"></canvas>
       <div class="touch" id="planeTouch" style="flex-wrap:wrap"><button data-k="left">◀</button><button data-k="right">▶</button><button data-k="up">THR+</button><button data-k="down">THR−</button><button data-k="fire">GUN</button><button data-k="msl">MSL</button><button data-k="eject">EJECT</button></div>
@@ -537,6 +546,7 @@ $("msgForm").addEventListener("submit", async e=>{
   if (!ok) $("msgInput").value = t;
   const l=$("msgList"); l.scrollTop=l.scrollHeight;
 });
+if (matchMedia("(max-width:720px)").matches) $("msgInput").placeholder="Message everyone…";
 $("msgInput").addEventListener("keydown", e=>{ if(e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); $("msgForm").requestSubmit(); } });
 
 // ---------- notes ----------
