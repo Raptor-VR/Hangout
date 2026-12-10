@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hangout Hub</title>
-<meta name="claude:search" content="A shared hangout website for a group of friends. Each person picks a nickname and profile picture, then chats in a message feed with edit and delete, writes shared notes everyone can edit, plans events on a calendar that show up on the home page, plays guitar on a clickable fretboard with a chord library and shares song tabs, and plays games together, including a live multiplayer side-view biplane dogfight with fullscreen and invite links, online tic-tac-toe and chess, snake with a leaderboard, and custom games pasted in as code. Shows a live clock with the date. Dark, neon-accented dashboard style, like a mini Discord plus a group planner.">
+<meta name="claude:search" content="A shared hangout website for a group of friends. Each person picks a nickname and profile picture, then chats in a message feed with edit and delete, writes shared notes everyone can edit, plans events on a calendar that show up on the home page, and plays games together, including a live multiplayer side-view biplane dogfight with fullscreen and invite links, online tic-tac-toe and chess, snake with a leaderboard, and custom games pasted in as code. Shows a live clock with the date. Dark, neon-accented dashboard style, like a mini Discord plus a group planner.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
@@ -55,7 +55,6 @@ h1{font-size:30px;margin:0 0 4px;letter-spacing:-.6px}h2{font-size:20px;margin:0
     <a href="#notes" data-v="notes">📝 Notes</a>
     <a href="#games" data-v="games">🎮 Games</a>
     <a href="#calendar" data-v="calendar">📅 Calendar</a>
-    <a href="#guitar" data-v="guitar">🎸 Guitar</a>
   </nav>
   <div class="clock" id="topClock" title=""></div>
   <div class="online"><i></i><span id="onlineCount">just you</span></div>
@@ -72,7 +71,7 @@ h1{font-size:30px;margin:0 0 4px;letter-spacing:-.6px}h2{font-size:20px;margin:0
 #bigTime{font-family:"JetBrains Mono",monospace;font-size:40px;font-weight:700;letter-spacing:-1px;line-height:1.1;background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
 #bigDate{font-size:14px}
 @media (max-width:720px){.bigclock{text-align:left;margin-left:0}#bigTime{font-size:30px}}
-.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:20px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
 .tile{text-decoration:none;color:inherit;transition:transform .15s,border-color .15s}
 .tile:hover{transform:translateY(-3px);border-color:var(--acc)}
 .tile .ic{font-size:28px}.tile h3{margin:8px 0 2px;font-size:18px}.tile p{margin:0;color:var(--mute);font-size:14px}
@@ -84,7 +83,6 @@ h1{font-size:30px;margin:0 0 4px;letter-spacing:-.6px}h2{font-size:20px;margin:0
 .plan h4{margin:2px 0;font-size:16px}.plan p{margin:0;font-size:13px;color:var(--mute)}
 .mini-msg{display:flex;gap:10px;padding:8px 0;align-items:flex-start}
 .mini-msg p{margin:0;font-size:14px;word-break:break-word}
-@media (max-width:1000px){.tiles{grid-template-columns:repeat(3,1fr)}}
 @media (max-width:860px){.tiles{grid-template-columns:repeat(2,1fr)}.homegrid{grid-template-columns:1fr}}
 </style>
 <section id="v-home">
@@ -98,7 +96,6 @@ h1{font-size:30px;margin:0 0 4px;letter-spacing:-.6px}h2{font-size:20px;margin:0
     <a class="card tile" href="#notes"><div class="ic">📝</div><h3>Notes</h3><p id="tNotes">Shared notes</p></a>
     <a class="card tile" href="#games"><div class="ic">🎮</div><h3>Games</h3><p>Play solo or with friends</p></a>
     <a class="card tile" href="#calendar"><div class="ic">📅</div><h3>Calendar</h3><p id="tCal">Plans & events</p></a>
-    <a class="card tile" href="#guitar"><div class="ic">🎸</div><h3>Guitar</h3><p id="tGt">Chords, fretboard & tabs</p></a>
   </div>
   <div class="homegrid">
     <div class="card"><h2>📌 Upcoming plans</h2><div id="homePlans"><div class="empty">Loading plans…</div></div></div>
@@ -285,87 +282,6 @@ iframe.play{width:100%;height:520px;border:0;border-radius:12px;background:#fff}
   </div>
 </section>
 
-<!-- GUITAR -->
-<style>
-.fbwrap{overflow-x:auto;padding-bottom:6px}
-.fb{display:flex;flex-direction:column;min-width:990px;background:linear-gradient(180deg,#5b3a22,#3f2716);border-radius:10px;position:relative;box-shadow:inset 0 0 0 2px #2a190d;overflow:hidden}
-.strow{display:grid;grid-template-columns:30px 40px repeat(21,minmax(40px,1fr));border:0;border-radius:0;padding:0;background:transparent;cursor:pointer;text-align:left}
-.strow:hover{background:rgba(255,255,255,.08)}
-.strow.sel{background:rgba(250,204,21,.16)}
-.slabel{display:grid;place-items:center;font-family:"JetBrains Mono",monospace;font-weight:700;font-size:13px;color:#f5f0e4;background:#2a190d;height:32px}
-.strow.sel .slabel{background:#facc15;color:#2b2118}
-.fret{position:relative;height:32px;border-right:3px solid #c9c4b8;display:grid;place-items:center}
-.fret.open{background:#e9dfc8;border-right:6px solid #f5f0e4}
-.fret::before{content:"";position:absolute;left:0;right:0;top:50%;height:var(--sw,2px);background:linear-gradient(90deg,#d8d3c8,#fff,#b9b3a6);transform:translateY(-50%);pointer-events:none}
-.strow.sel .fret::before{background:#facc15;box-shadow:0 0 8px #facc15}
-.fret .nt{position:relative;z-index:1;font-size:12px;font-weight:800;width:0;height:0;border-radius:50%;display:grid;place-items:center;color:#fff;transition:all .12s}
-.fret.on .nt{width:18px;height:18px;background:var(--acc);box-shadow:0 0 10px var(--acc)}
-.fret.root .nt{background:#f43f5e;box-shadow:0 0 10px #f43f5e}
-.fret.same .nt{width:18px;height:18px;background:transparent;box-shadow:inset 0 0 0 3px var(--acc2)}
-.fret.pick .nt{width:26px;height:26px;background:#facc15;color:#2b2118;box-shadow:0 0 14px #facc15}
-.fret.flash .nt{width:18px;height:18px;background:var(--acc2)}
-.fnum{display:grid;grid-template-columns:30px 40px repeat(21,minmax(40px,1fr));min-width:990px;font-family:"JetBrains Mono",monospace;font-size:11px;font-weight:700;color:var(--mute);text-align:center;margin-top:4px}
-.finder{margin-top:14px;display:grid;gap:10px}
-.frow{display:flex;gap:10px;align-items:flex-start}
-.flab{width:52px;flex:none;font-weight:700;font-size:13px;color:var(--mute);padding-top:8px}
-.fbtns{display:flex;flex-wrap:wrap;gap:6px}
-.fbtns button{font-family:"JetBrains Mono",monospace;font-weight:700;padding:6px 0;min-width:40px}
-.fbtns button.on{background:#facc15;color:#2b2118;border-color:transparent}
-.fbtns button small{display:block;font-family:Outfit,sans-serif;font-size:10px;font-weight:600;opacity:.7}
-.fres{display:flex;align-items:center;gap:16px;padding:14px 16px;border-radius:14px;background:var(--bg2);min-height:78px}
-.fres .big{font-size:44px;font-weight:800;line-height:1;min-width:64px;text-align:center;color:#facc15;text-shadow:0 0 18px rgba(250,204,21,.35)}
-.gtgrid{display:grid;grid-template-columns:1fr 1.15fr;gap:16px;margin-top:16px}
-.chords{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;max-height:190px;overflow-y:auto;padding-right:4px}
-.chords button{padding:8px 4px;font-weight:700}
-.chords button.on{background:var(--acc);color:#fff;border-color:transparent}
-.cdiag{display:flex;gap:16px;align-items:center;margin-top:14px;flex-wrap:wrap}
-.cdiag svg{width:150px;height:170px;cursor:pointer}
-.tunebar{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.tunebar button{font-family:"JetBrains Mono",monospace;font-weight:700;padding:6px 10px}
-.tabitem{display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:var(--bg2);margin-bottom:8px;cursor:pointer}
-.tabitem .n{flex:1;min-width:0}.tabitem .n b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tabview{font-family:"JetBrains Mono",monospace;font-size:13px;line-height:1.55;white-space:pre;overflow-x:auto;background:var(--bg2);border-radius:12px;padding:14px;max-height:460px;overflow-y:auto}
-.tabview .ch{font:inherit;font-weight:700;color:var(--acc2);background:none;border:0;padding:0;border-radius:4px;cursor:pointer}
-.tabview .ch:hover{background:rgba(34,211,238,.15)}
-@media (max-width:900px){.gtgrid{grid-template-columns:1fr}}
-</style>
-<section id="v-guitar" class="hidden">
-  <div class="hero">
-    <div><h1>🎸 Guitar</h1><div class="mute">Play the fretboard, strum chords, and share songs & tabs with everyone.</div></div>
-    <div class="tunebar"><span class="mute" style="font-size:13px">Tuning notes:</span><button data-s="0">E</button><button data-s="1">A</button><button data-s="2">D</button><button data-s="3">G</button><button data-s="4">B</button><button data-s="5">e</button></div>
-  </div>
-  <div class="card">
-    <div class="row" style="justify-content:space-between;margin-bottom:10px;flex-wrap:wrap">
-      <h2 style="margin:0">Fretboard</h2>
-      <div class="row"><button id="gtClear">Clear</button></div>
-    </div>
-    <div class="fbwrap"><div class="fb" id="gtBoard"></div><div class="fnum" id="gtNums"></div></div>
-    <div class="finder">
-      <div class="frow"><span class="flab">Fret</span><div><div class="fbtns" id="gtFret"></div><div class="mute" style="font-size:12px;margin-top:6px"><b>0</b> = open (don't press the string) · <b>1–21</b> = hold the string down at that fret</div></div></div>
-      <div class="fres" id="gtRes"><span class="big">?</span><div class="mute">Click a string on the guitar (E lowest at the top → e highest at the bottom), then pick a number below.</div></div>
-    </div>
-  </div>
-  <div class="gtgrid">
-    <div class="card">
-      <h2>Chords</h2>
-      <div class="chords" id="gtChords"></div>
-      <div class="cdiag"><div id="gtDiag"></div>
-        <div><h2 id="gtChordName" style="margin:0 0 6px;font-size:28px">C</h2><div class="mute" id="gtChordNotes" style="font-size:13px;margin-bottom:10px"></div>
-          <div class="row"><button class="pri" id="gtDown">Strum ↓</button><button id="gtUp">Strum ↑</button></div>
-          <div class="mute" style="font-size:12px;margin-top:8px">Tip: click the diagram to strum too.</div></div></div>
-    </div>
-    <div class="card">
-      <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">Songs & Tabs</h2><button class="pri" id="gtNewTab">+ New tab</button></div>
-      <div id="gtTabView" class="hidden">
-        <div class="row" style="justify-content:space-between;margin-bottom:8px;flex-wrap:wrap"><div><h2 id="gtTabTitle" style="margin:0"></h2><div class="mute" id="gtTabMeta" style="font-size:13px"></div></div>
-          <div class="row"><button id="gtTabBack">← All tabs</button><button id="gtTabEdit">✏️ Edit</button><button class="danger" id="gtTabDel">🗑</button></div></div>
-        <div class="tabview" id="gtTabBody"></div>
-        <div class="mute" style="font-size:12px;margin-top:6px">Click a chord name to hear it.</div>
-      </div>
-      <div id="gtTabList"><div class="empty">Loading…</div></div>
-    </div>
-  </div>
-</section>
 
 </main>
 
@@ -411,22 +327,6 @@ iframe.play{width:100%;height:520px;border:0;border-radius:12px;background:#fff}
   <h2 id="confirmText">Delete this?</h2><div class="mute">This can't be undone.</div>
   <div class="acts"><button id="confirmNo">Cancel</button><button class="pri" style="background:var(--warn)" id="confirmYes">Delete</button></div>
 </div></div>
-<div class="modal hidden" id="tabModal"><div class="card" style="max-width:640px">
-  <h2 id="tabHead">New tab</h2>
-  <div class="row"><div style="flex:2"><label>Song title</label><input id="tabTitle" maxlength="100" placeholder="e.g. Wonderwall"></div><div style="flex:1"><label>Artist (optional)</label><input id="tabArtist" maxlength="60"></div></div>
-  <label>Chords, lyrics or tab</label>
-  <textarea id="tabBody" rows="14" maxlength="30000" style="font-family:JetBrains Mono,monospace;font-size:13px;white-space:pre;overflow-x:auto" placeholder="Put chords on their own line above the lyrics, or in [brackets]:
-
-Em        G
-Today is gonna be the day
-D            A
-That they're gonna throw it back to you
-
-e|-----0---0-----|
-B|---1---1---1---|"></textarea>
-  <div class="mute" id="tabMeta" style="font-size:12px;margin-top:6px"></div>
-  <div class="acts"><button id="tabCancel">Cancel</button><button class="pri" id="tabSave">Save</button></div>
-</div></div>
 <div id="toast" class="hidden"></div>
 
 <script>
@@ -466,7 +366,7 @@ function confirmBox(text){
 
 // ---------- state ----------
 const S = { db:null, user:null, room:null, uid:null, canWrite:true, profiles:{}, profilesLoaded:false,
-  messages:[], notes:[], tabs:[], plans:[], customs:[], scores:[], ttt:null, loaded:{} , editingMsg:null };
+  messages:[], notes:[], plans:[], customs:[], scores:[], ttt:null, loaded:{} , editingMsg:null };
 function prof(uid){ return S.profiles[uid] || null; }
 function nick(uid){ const p=prof(uid); return (p && p.nick) || "Someone"; }
 function avatar(uid, cls){
@@ -493,7 +393,7 @@ function tickClock(){
 tickClock(); setInterval(tickClock,1000);
 
 // ---------- routing ----------
-const VIEWS = ["home","messages","notes","games","calendar","guitar"];
+const VIEWS = ["home","messages","notes","games","calendar"];
 let view = "home";
 function route(){
   const v = location.hash.slice(1); view = VIEWS.includes(v) ? v : "home";
@@ -512,7 +412,6 @@ function renderAll(){
   if (view==="notes") renderNotes();
   if (view==="calendar") renderCalendar();
   if (view==="games") renderGamesData();
-  if (view==="guitar") Guitar.render();
 }
 
 // ---------- profile ----------
@@ -571,7 +470,6 @@ function renderHome(){
   const last = S.messages.slice(-5);
   $("homeMsgs").replaceChildren(...(S.loaded.messages ? (last.length ? last.map(m=>h("div",{class:"mini-msg"},avatar(m.uid,"sm"),h("div",{style:"min-width:0"},h("b",{text:nick(m.uid)}),h("span",{class:"mute",style:"font-size:12px;margin-left:6px",text:ago(m.ts)}),h("p",{text:m.text.length>120?m.text.slice(0,120)+"…":m.text})))) : [h("div",{class:"empty",text:"No messages yet — say hi!"})]) : [h("div",{class:"empty",text:"Loading…"})]));
   $("tMsg").textContent = S.messages.length ? S.messages.length+" messages" : "Chat with everyone";
-  $("tGt").textContent = S.tabs.length ? S.tabs.length+" shared song"+(S.tabs.length>1?"s":"") : "Chords, fretboard & tabs";
   $("tNotes").textContent = S.notes.length ? S.notes.length+" shared notes" : "Shared notes";
   $("tCal").textContent = up.length ? up.length+" upcoming plan"+(up.length>1?"s":"") : "Plans & events";
 }
@@ -1181,169 +1079,6 @@ $("cgSave").onclick=async()=>{
   if(ok){ resetCustomForm(); toast("Game saved 🎮"); }
 };
 
-// ---------- Guitar ----------
-const Guitar = (()=>{
-  const TUNING=[40,45,50,55,59,64]; // E2 A2 D3 G3 B3 E4, low to high
-  const NOTES=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
-  const CH={
-    "C":[-1,3,2,0,1,0],"D":[-1,-1,0,2,3,2],"E":[0,2,2,1,0,0],"F":[1,3,3,2,1,1],"G":[3,2,0,0,0,3],"A":[-1,0,2,2,2,0],"B":[-1,2,4,4,4,2],
-    "Cm":[-1,3,5,5,4,3],"Dm":[-1,-1,0,2,3,1],"Em":[0,2,2,0,0,0],"Fm":[1,3,3,1,1,1],"Gm":[3,5,5,3,3,3],"Am":[-1,0,2,2,1,0],"Bm":[-1,2,4,4,3,2],
-    "C7":[-1,3,2,3,1,0],"D7":[-1,-1,0,2,1,2],"E7":[0,2,0,1,0,0],"G7":[3,2,0,0,0,1],"A7":[-1,0,2,0,2,0],"B7":[-1,2,1,2,0,2],
-    "Am7":[-1,0,2,0,1,0],"Em7":[0,2,0,0,0,0],"Dm7":[-1,-1,0,2,1,1],"Cmaj7":[-1,3,2,0,0,0],"Fmaj7":[-1,-1,3,2,1,0],"Gmaj7":[3,2,0,0,0,2],
-    "Asus2":[-1,0,2,2,0,0],"Dsus2":[-1,-1,0,2,3,0],"Asus4":[-1,0,2,2,3,0],"Dsus4":[-1,-1,0,2,3,3],"Esus4":[0,2,2,2,0,0],"Cadd9":[-1,3,2,0,3,0],
-    "F#m":[2,4,4,2,2,2],"Bb":[-1,1,3,3,3,1],"C#m":[-1,4,6,6,5,4],"G#m":[4,6,6,4,4,4],"Eb":[-1,-1,1,3,4,3],"Ab":[4,6,6,5,4,4]
-  };
-  const ROOT=n=>NOTES.indexOf(n.match(/^[A-G][#b]?/)[0].replace("Bb","A#").replace("Eb","D#").replace("Ab","G#"));
-  // ----- sound: Karplus-Strong plucked string -----
-  let ac=null, master=null; const cache={}, live={};
-  function audio(){
-    if (!ac){ try { ac=new (window.AudioContext||window.webkitAudioContext)(); const comp=ac.createDynamicsCompressor(); master=ac.createGain(); master.gain.value=0.9; master.connect(comp); comp.connect(ac.destination); } catch(e){ ac=null; } }
-    if (ac && ac.state==="suspended") ac.resume().catch(()=>{});
-    return ac;
-  }
-  function pluckBuf(midi){
-    if (cache[midi]) return cache[midi];
-    const sr=ac.sampleRate, f=440*Math.pow(2,(midi-69)/12), N=Math.max(2,Math.round(sr/f)), len=Math.floor(sr*(midi<50?3.2:2.4));
-    const buf=ac.createBuffer(1,len,sr), d=buf.getChannelData(0), ring=new Float32Array(N);
-    let p=0; for (let i=0;i<N;i++){ const r=Math.random()*2-1; ring[i]=(r+p)*0.5; p=r; }
-    const decay = midi<50 ? 0.9975 : midi<58 ? 0.9965 : 0.995; let idx=0;
-    for (let i=0;i<len;i++){ const a=ring[idx], b=ring[(idx+1)%N]; d[i]=a; ring[idx]=decay*0.5*(a+b); idx=(idx+1)%N; }
-    return cache[midi]=buf;
-  }
-  function pluck(string, fret, when=0, vel=0.42){
-    if (!audio()) return; const t=ac.currentTime+when, midi=TUNING[string]+fret;
-    if (live[string]){ const o=live[string]; try { o.g.gain.setTargetAtTime(0,t,0.015); o.s.stop(t+0.1); } catch(e){} }
-    const s=ac.createBufferSource(); s.buffer=pluckBuf(midi); const g=ac.createGain(); g.gain.value=vel;
-    const lp=ac.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=3800;
-    s.connect(lp); lp.connect(g); g.connect(master); s.start(t); live[string]={s,g};
-    flash(string,fret,when);
-  }
-  function strum(name, up){
-    const shape=CH[name]; if(!shape) return; const order=[0,1,2,3,4,5]; if(up) order.reverse();
-    let k=0; for (const st of order){ if (shape[st]<0) continue; pluck(st,shape[st],k*0.028,up?0.34:0.42); k++; }
-  }
-  // ----- fretboard -----
-  const cells={}; let current="", showNames=false;
-  const SNAMES=["E","A","D","G","B","e"], SNUM=["6th","5th","4th","3rd","2nd","1st"], FRETS=21;
-  let pickS=null, pickF=null;
-  const noteOf=(st,fr)=>NOTES[(TUNING[st]+fr)%12];
-  function buildBoard(){
-    const fb=$("gtBoard"); const rows=[];
-    for (let st=0; st<=5; st++){
-      const row=h("button",{class:"strow","data-s":st,"aria-label":SNAMES[st]+" string ("+SNUM[st]+")",title:SNAMES[st]+" string — "+(st===0?"lowest":st===5?"highest":SNUM[st]+" string"),onclick:()=>{ pickS=st; showPick(pickF!==null); }},
-        h("span",{class:"slabel",text:SNAMES[st]}));
-      row.style.setProperty("--sw",(1+(5-st)*0.45).toFixed(1)+"px");
-      for (let fr=0; fr<=FRETS; fr++){ const c=h("span",{class:"fret"+(fr===0?" open":"")},h("span",{class:"nt"})); cells[st+":"+fr]=c; row.append(c); }
-      rows.push(row);
-    }
-    fb.replaceChildren(...rows);
-    $("gtNums").replaceChildren(h("span"),...Array.from({length:FRETS+1},(_,i)=>h("span",{text:i})));
-    $("gtFret").replaceChildren(...Array.from({length:FRETS+1},(_,fr)=>h("button",{"data-f":fr,title:fr===0?"Open — don't press":"Hold down at fret "+fr,onclick:()=>{ pickF=fr; showPick(pickS!==null); }},String(fr))));
-  }
-  function showPick(play){
-    document.querySelectorAll("#gtBoard .strow").forEach(b=>b.classList.toggle("sel",+b.dataset.s===pickS));
-    document.querySelectorAll("#gtFret button").forEach(b=>b.classList.toggle("on",+b.dataset.f===pickF));
-    mark();
-    const res=$("gtRes");
-    if (pickS===null || pickF===null){ res.replaceChildren(h("span",{class:"big",text:"?"}),h("div",{class:"mute",text:pickS===null?"Now click a string on the guitar.":SNAMES[pickS]+" string selected. Now pick a number: 0 = open, 1–21 = hold it down at that fret."})); return; }
-    const n=noteOf(pickS,pickF), midi=TUNING[pickS]+pickF, oct=Math.floor(midi/12)-1;
-    const others=[]; for (let st=0;st<6;st++) for (let fr=0;fr<=FRETS;fr++) if((st!==pickS||fr!==pickF)&&TUNING[st]+fr===midi) others.push(SNAMES[st]+" string fret "+fr);
-    res.replaceChildren(h("span",{class:"big",text:n}),
-      h("div",{}, h("div",{style:"font-weight:700;font-size:16px",text:(pickF===0?"Play the "+SNAMES[pickS]+" string open (don't press it)":"Hold the "+SNAMES[pickS]+" string down at fret "+pickF)+" → that's "+n+oct}),
-        h("div",{class:"mute",style:"font-size:13px;margin-top:4px",text:others.length?"Same exact note also at: "+others.join(" · ")+". Blue rings show every other "+n+" on the neck.":"Blue rings show every other "+n+" on the neck."}),
-        h("button",{style:"margin-top:8px",text:"🔊 Play again",onclick:()=>pluck(pickS,pickF)})));
-    if (play) pluck(pickS,pickF);
-  }
-  function flash(st,fr,when){ const c=cells[st+":"+fr]; if(!c) return; setTimeout(()=>{ c.classList.add("flash"); setTimeout(()=>c.classList.remove("flash"),220); }, when*1000); }
-  function mark(){
-    for (const k in cells){ cells[k].classList.remove("on","root","pick","same"); cells[k].firstChild.textContent=""; }
-    if (pickS!==null && pickF!==null){ const n=(TUNING[pickS]+pickF)%12; for (let st=0;st<6;st++) for (let fr=0;fr<=21;fr++) if ((TUNING[st]+fr)%12===n) cells[st+":"+fr].classList.add("same");
-      const pc=cells[pickS+":"+pickF]; pc.classList.remove("same"); pc.classList.add("pick"); pc.firstChild.textContent=NOTES[n]; }
-    const shape=CH[current]; if(!shape) return; const r=ROOT(current);
-    shape.forEach((fr,st)=>{ if(fr<0) return; const c=cells[st+":"+fr]; if(c.classList.contains("pick")) return; c.classList.remove("same"); c.classList.add("on"); if((TUNING[st]+fr)%12===r) c.classList.add("root"); });
-  }
-  // ----- chord diagram -----
-  function diagram(name){
-    const sh=CH[name]; const pos=sh.filter(f=>f>0), max=Math.max(0,...pos), base = max>4 ? Math.min(...pos) : 1;
-    const X=s=>22+s*21, Y=f=>40+(f-base+0.5)*24; let o=`<svg viewBox="0 0 150 170" role="img" aria-label="${name} chord diagram">`;
-    o+=`<rect x="22" y="40" width="105" height="120" rx="3" fill="var(--bg2)"/>`;
-    for (let i=0;i<=5;i++) o+=`<line x1="22" x2="127" y1="${40+i*24}" y2="${40+i*24}" stroke="var(--mute)" stroke-width="${i===0&&base===1?5:1.5}"/>`;
-    for (let s=0;s<6;s++) o+=`<line x1="${X(s)}" x2="${X(s)}" y1="40" y2="160" stroke="var(--text)" stroke-width="${1+(5-s)*0.3}"/>`;
-    if (base>1) o+=`<text x="4" y="${40+18}" font-size="13" font-weight="700" fill="var(--mute)">${base}fr</text>`;
-    sh.forEach((f,s)=>{ if(f<0) o+=`<text x="${X(s)}" y="30" font-size="15" font-weight="700" text-anchor="middle" fill="var(--warn)">✕</text>`;
-      else if(f===0) o+=`<circle cx="${X(s)}" cy="25" r="6" fill="none" stroke="var(--text)" stroke-width="2"/>`;
-      else o+=`<circle cx="${X(s)}" cy="${Y(f)}" r="8.5" fill="${(TUNING[s]+f)%12===ROOT(name)?"#f43f5e":"var(--acc)"}"/>`; });
-    return o+"</svg>";
-  }
-  function select(name, play){
-    current=name; mark();
-    document.querySelectorAll("#gtChords button").forEach(b=>b.classList.toggle("on",b.textContent===name));
-    $("gtDiag").innerHTML = diagram(name); $("gtChordName").textContent=name;
-    const notes=[...new Set(CH[name].map((f,s)=>f<0?null:NOTES[(TUNING[s]+f)%12]).filter(Boolean))];
-    $("gtChordNotes").textContent="Notes: "+notes.join(" · ");
-    if (play) strum(name,false);
-  }
-  // ----- shared songs & tabs -----
-  let openId=null, editing=null;
-  const CHORD_RE=/^[A-G](#|b)?(maj7|m7|sus2|sus4|add9|m|7)?$/;
-  function tabBody(text){
-    const out=[]; const lines=String(text).split("\n");
-    for (const line of lines){
-      const toks=line.trim().split(/\s+/).filter(Boolean);
-      const chordLine = toks.length>0 && toks.every(t=>CHORD_RE.test(t)||/^[|\/\-x%.]+$/.test(t)) && toks.some(t=>CHORD_RE.test(t));
-      const re = chordLine ? /([A-G](?:#|b)?(?:maj7|m7|sus2|sus4|add9|m|7)?)(?![\w#])/g : /\[([A-G](?:#|b)?(?:maj7|m7|sus2|sus4|add9|m|7)?)\]/g;
-      let last=0, m;
-      while ((m=re.exec(line))){ const name=m[1];
-        if (CH[name]){ out.push(document.createTextNode(line.slice(last,m.index)));
-          out.push(h("button",{class:"ch",text:m[0],onclick:()=>select(name,true)})); last=m.index+m[0].length; } }
-      out.push(document.createTextNode(line.slice(last)+"\n"));
-    }
-    return out;
-  }
-  function renderTabs(){
-    const t=S.tabs.find(x=>x.id===openId);
-    $("gtTabView").classList.toggle("hidden",!t); $("gtTabList").classList.toggle("hidden",!!t);
-    if (t){ $("gtTabTitle").textContent=t.title; $("gtTabMeta").textContent=(t.artist?t.artist+" · ":"")+"added by "+nick(t.uid)+" · edited "+ago(t.updated)+" by "+nick(t.editedBy||t.uid);
-      $("gtTabBody").replaceChildren(...tabBody(t.body)); return; }
-    $("gtTabList").replaceChildren(...(!S.loaded.tabs?[h("div",{class:"empty",text:"Loading…"})] : S.tabs.length ? S.tabs.map(x=>h("div",{class:"tabitem",onclick:()=>{openId=x.id;renderTabs();}},
-      h("span",{style:"font-size:22px",text:"🎵"}), h("div",{class:"n"},h("b",{text:x.title}),h("span",{class:"mute",style:"font-size:12px",text:(x.artist?x.artist+" · ":"")+"by "+nick(x.uid)+" · "+ago(x.updated)})), avatar(x.uid,"sm")))
-      : [h("div",{class:"empty",text:"No songs yet. Add the first one!"})]));
-  }
-  function openEditor(t){
-    if (!t && !needProfile()) return; editing=t||null;
-    $("tabHead").textContent=t?"Edit tab":"New tab"; $("tabTitle").value=t?t.title:""; $("tabArtist").value=t?t.artist||"":""; $("tabBody").value=t?t.body||"":"";
-    $("tabMeta").textContent=t?"Added by "+nick(t.uid)+" · last edited by "+nick(t.editedBy||t.uid)+" "+ago(t.updated):"";
-    $("tabModal").classList.remove("hidden"); $("tabTitle").focus();
-  }
-  // ----- wiring -----
-  let built=false;
-  function init(){
-    if (built) return; built=true; buildBoard();
-    $("gtChords").replaceChildren(...Object.keys(CH).map(n=>h("button",{text:n,onclick:()=>select(n,true)})));
-    select("C",false); current=""; mark(); document.querySelectorAll("#gtChords button").forEach(b=>b.classList.remove("on"));
-    $("gtDown").onclick=()=>strum(current,false); $("gtUp").onclick=()=>strum(current,true);
-    $("gtDiag").onclick=()=>strum(current,false);
-    $("gtClear").onclick=()=>{ current=""; pickS=pickF=null; showPick(false); document.querySelectorAll("#gtChords button").forEach(b=>b.classList.remove("on")); };
-    document.querySelectorAll(".tunebar button").forEach(b=>b.onclick=()=>pluck(+b.dataset.s,0,0,0.5));
-    $("gtNewTab").onclick=()=>openEditor(null);
-    $("gtTabBack").onclick=()=>{ openId=null; renderTabs(); };
-    $("gtTabEdit").onclick=()=>{ const t=S.tabs.find(x=>x.id===openId); if(t){ if(!needProfile()) return; openEditor(t); } };
-    $("gtTabDel").onclick=async()=>{ const t=S.tabs.find(x=>x.id===openId); if(!t||!needDb()) return;
-      if (await confirmBox("Delete “"+t.title+"” for everyone?")) { if (await dbWrite(()=>S.db.doc("tabs/"+t.id).delete())) { openId=null; renderTabs(); } } };
-    $("tabCancel").onclick=()=>$("tabModal").classList.add("hidden");
-    $("tabSave").onclick=async()=>{
-      if (!needProfile()) return;
-      const title=$("tabTitle").value.trim().slice(0,100), artist=$("tabArtist").value.trim().slice(0,60), body=$("tabBody").value.slice(0,30000);
-      if (!title){ toast("Give the song a title."); return; }
-      const t=editing, now=Date.now(); let id=t?t.id:rid();
-      const ok = t ? await dbWrite(()=>S.db.doc("tabs/"+id).update({title,artist,body,editedBy:S.uid,updated:now}))
-                   : await dbWrite(()=>S.db.collection("tabs").doc(id).set({title,artist,body,uid:S.uid,editedBy:S.uid,ts:now,updated:now}));
-      if (ok){ $("tabModal").classList.add("hidden"); openId=id; renderTabs(); toast("Saved 🎸"); }
-    };
-  }
-  return {init, render(){ init(); renderTabs(); }};
-})();
-
 // ---------- data wiring ----------
 function sub(query, key, map, after){
   const t = setTimeout(()=>{ if(!S.loaded[key]) banner("Having trouble reaching saved data — what you see may be out of date."); }, 10000);
@@ -1370,7 +1105,6 @@ async function init(){
   sub(db.collection("notes").orderBy("updated","desc"),"notes",docs=>{ S.notes=docs.map(d=>({id:d.id,title:str(d.title,100),body:str(d.body,20000),uid:d.uid,editedBy:d.editedBy,updated:+d.updated||0})); });
   sub(db.collection("plans"),"plans",docs=>{ S.plans=docs.filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d.date)).map(d=>({id:d.id,title:str(d.title,100)||"Plan",date:d.date,time:/^\d{2}:\d{2}$/.test(d.time)?d.time:"",desc:str(d.desc,2000),uid:d.uid})); });
   sub(db.collection("customgames").orderBy("ts","desc"),"customs",docs=>{ S.customs=docs.map(d=>({id:d.id,name:str(d.name,60)||"Game",code:str(d.code,200000),uid:d.uid})); });
-  sub(db.collection("tabs").orderBy("updated","desc"),"tabs",docs=>{ S.tabs=docs.map(d=>({id:d.id,title:str(d.title,100)||"Untitled",artist:str(d.artist,60),body:str(d.body,30000),uid:d.uid,editedBy:d.editedBy,updated:+d.updated||0})); });
   sub(db.collection("scores"),"scores",docs=>{ S.scores=docs.map(d=>({id:d.id,snake:typeof d.snake==="number"?d.snake:null})); });
   db.doc("games/chess").onSnapshot(s=>{ S.loaded.chess=true; S.chess=s.exists?s.data():null; if(view==="games"&&game==="chess") Chess.render(); }, ()=>{ S.loaded.chess=true; });
   db.doc("games/ttt").onSnapshot(s=>{ S.loaded.ttt=true; S.ttt=s.exists?s.data():null; if(view==="games"&&game==="ttt") renderTTT(); }, ()=>{ S.loaded.ttt=true; });
