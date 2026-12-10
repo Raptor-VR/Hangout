@@ -1088,8 +1088,8 @@ $("cgSave").onclick=async()=>{
 
 // ---------- Supabase (used when the site runs on your own hosting, e.g. Cloudflare) ----------
 // Paste your project's URL and anon (public) key here. Find them in Supabase → Project Settings → API.
-const SUPABASE_URL = "https://sywdghsawmxqzeuterm.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_bsjGpxg2_SNAtT0E9sSSiQ_F664i7Ka";
+const SUPABASE_URL = "https://tvljllavqvkjxasljker.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_Jnsf9yXKkfNyXnX8znBMDQ_J4MZvPf1";
 
 function loadSupabaseLib(){
   return new Promise((res,rej)=>{
@@ -1241,7 +1241,7 @@ function startData(db){
   setInterval(()=>{ if(view==="messages"&&!S.editingMsg) renderMessages(); }, 60000);
 }
 const supaReady=()=>!!(SUPABASE_URL && SUPABASE_ANON_KEY);
-// Claude's own viewer blocks outside connections, so Supabase can't work there
+// Claude's own viewer blocks outside connections, so Supabase can't work therevgvggvghhg
 const inClaude=(()=>{ try { const where=location.hostname+" "+document.referrer+" "+(location.ancestorOrigins?[...location.ancestorOrigins].join(" "):""); return /claude\.ai|claude\.com|claudeusercontent|anthropic/i.test(where); } catch(e){ return false; } })();
 async function init(){
   route();
