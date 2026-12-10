@@ -295,6 +295,9 @@ iframe.play{width:100%;height:520px;border:0;border-radius:12px;background:#fff}
 .colors{display:flex;gap:6px;flex-wrap:wrap}
 .colors button{width:28px;height:28px;padding:0;border-radius:50%;border:2px solid transparent}
 .colors button.on{border-color:var(--text)}
+.linkbtn{background:none;border:0;padding:4px 0;color:var(--acc2);font-size:14px}
+.linkbtn:hover{text-decoration:underline}
+#authMsg.err{color:var(--warn)}#authMsg.ok{color:var(--ok)}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--card);border:1px solid var(--line);padding:10px 18px;border-radius:12px;z-index:60;box-shadow:0 10px 30px rgba(0,0,0,.3)}
 </style>
 <div class="modal hidden" id="profModal"><div class="card">
@@ -304,7 +307,22 @@ iframe.play{width:100%;height:520px;border:0;border-radius:12px;background:#fff}
     <div><button id="profUpload">📷 Upload picture</button><input type="file" id="profFile" accept="image/*" class="hidden"><div style="margin-top:8px"><button id="profClearPic" class="danger hidden" style="padding:5px 10px;font-size:13px">Remove picture</button></div></div></div>
   <label>Nickname</label><input id="profNick" maxlength="24" placeholder="e.g. SkyAce">
   <label>Color</label><div class="colors" id="profColors"></div>
-  <div class="acts"><button id="profCancel">Cancel</button><button class="pri" id="profSave">Save profile</button></div>
+  <div class="mute hidden" id="profEmail" style="font-size:13px;margin-top:14px"></div>
+  <div class="acts"><button class="danger hidden" id="profSignOut" style="margin-right:auto">Sign out</button><button id="profCancel">Cancel</button><button class="pri" id="profSave">Save profile</button></div>
+</div></div>
+
+<div class="modal hidden" id="authModal"><div class="card" style="max-width:400px">
+  <div class="logo" style="margin-bottom:10px">✦ <b>Hangout</b></div>
+  <h2 id="authHead">Sign in</h2>
+  <div class="mute" id="authSub" style="font-size:14px">Sign in so your profile, messages and games follow you on every device.</div>
+  <form id="authForm" novalidate>
+    <div id="authEmailWrap"><label for="authEmail">Email</label><input type="email" id="authEmail" autocomplete="email" placeholder="you@example.com"></div>
+    <div id="authPassWrap"><label for="authPass">Password</label><input type="password" id="authPass" autocomplete="current-password" placeholder="At least 6 characters"></div>
+    <button type="submit" class="pri" id="authGo" style="width:100%;margin-top:16px">Sign in</button>
+  </form>
+  <div id="authMsg" style="font-size:13px;margin-top:10px;min-height:1.2em"></div>
+  <div class="row" style="justify-content:space-between;margin-top:4px;flex-wrap:wrap">
+    <button class="linkbtn" id="authSwitch">New here? Create an account</button><button class="linkbtn" id="authForgot">Forgot password?</button></div>
 </div></div>
 
 <div class="modal hidden" id="noteModal"><div class="card">
@@ -434,7 +452,9 @@ function openProfile(){
   const p = prof(S.uid) || {};
   draftProf = { nick:p.nick||"", avatar:AV_RE.test(p.avatar||"")?p.avatar:"", color:safeColor(p.color) };
   $("profHead").textContent = p.nick ? "Edit your profile" : "Make your profile";
-  $("profNick").value = draftProf.nick; drawProfModal(); $("profModal").classList.remove("hidden"); $("profNick").focus();
+  $("profNick").value = draftProf.nick; drawProfModal();
+  const acct = Auth.user && Auth.user.email; $("profEmail").textContent = acct ? "Signed in as "+acct : ""; $("profEmail").classList.toggle("hidden",!acct); $("profSignOut").classList.toggle("hidden",!Auth.sb);
+  $("profModal").classList.remove("hidden"); $("profNick").focus();
 }
 function drawProfModal(){
   const prev = draftProf.avatar ? h("img",{class:"av lg",src:draftProf.avatar,alt:""}) : h("span",{class:"av lg",text:(($("profNick").value||"?").trim().charAt(0)||"?").toUpperCase()});
@@ -1087,7 +1107,7 @@ $("cgSave").onclick=async()=>{
 };
 
 // ---------- Supabase (used when the site runs on your own hosting, e.g. Cloudflare) ----------
-// Paste your project's URL and anon (public) key here. Find them in Supabase → Project Settings → API.
+// Your project's URL and publishable (public) key. Find them in Supabase → Project Settings → API Keys.
 const SUPABASE_URL = "https://tvljllavqvkjxasljker.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_Jnsf9yXKkfNyXnX8znBMDQ_J4MZvPf1";
 
@@ -1098,10 +1118,72 @@ function loadSupabaseLib(){
     s.onload=()=>res(window.supabase); s.onerror=()=>rej(new Error("Couldn't load Supabase")); document.head.append(s);
   });
 }
-function localUid(){
-  let id=null; try { id=localStorage.getItem("hub_uid"); } catch(e){}
-  if (!id || !/^u_[A-Za-z0-9]{10,40}$/.test(id)){ id="u_"+Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"[b%62]).join(""); try { localStorage.setItem("hub_uid",id); } catch(e){} }
-  return id;
+// ---------- accounts (Supabase Auth) ----------
+const Auth = { sb:null, mode:"in", user:null };
+const AUTH_TEXT = {
+  in:     {head:"Sign in", sub:"Sign in so your profile, messages and games follow you on every device.", go:"Sign in", sw:"New here? Create an account", email:true, pass:true},
+  up:     {head:"Create an account", sub:"Make an account with your email. You'll pick a nickname and picture next.", go:"Create account", sw:"Already have an account? Sign in", email:true, pass:true},
+  reset:  {head:"Reset your password", sub:"Enter your email and we'll send you a link to set a new password.", go:"Send reset link", sw:"Back to sign in", email:true, pass:false},
+  newpass:{head:"Set a new password", sub:"Type the new password you want to use.", go:"Save new password", sw:"", email:false, pass:true}
+};
+function authMsg(t, kind){ const m=$("authMsg"); m.textContent=t||""; m.className=kind||""; }
+function authMode(m){
+  Auth.mode=m; const t=AUTH_TEXT[m];
+  $("authHead").textContent=t.head; $("authSub").textContent=t.sub; $("authGo").textContent=t.go;
+  $("authSwitch").textContent=t.sw; $("authSwitch").classList.toggle("hidden",!t.sw);
+  $("authForgot").classList.toggle("hidden", m!=="in");
+  $("authEmailWrap").classList.toggle("hidden",!t.email); $("authPassWrap").classList.toggle("hidden",!t.pass);
+  $("authPass").autocomplete = m==="in" ? "current-password" : "new-password"; $("authPass").value="";
+  authMsg("");
+}
+function authOpen(m){ authMode(m); $("authModal").classList.remove("hidden"); setTimeout(()=>(AUTH_TEXT[m].email?$("authEmail"):$("authPass")).focus(),0); }
+function authFriendly(err){
+  const m=((err&&err.message)||"").toLowerCase();
+  if (m.includes("invalid login")) return "Wrong email or password.";
+  if (m.includes("not confirmed")) return "Confirm your email first — check your inbox (and spam) for the link.";
+  if (m.includes("already registered")||m.includes("already been registered")) return "That email already has an account. Sign in instead.";
+  if (m.includes("rate limit")||m.includes("too many")||m.includes("security purposes")) return "Too many tries — wait a minute and try again.";
+  if (m.includes("password")&&m.includes("least")) return "Your password needs to be at least 6 characters.";
+  if (m.includes("signups not allowed")||m.includes("signup is disabled")) return "New accounts are turned off for this site.";
+  if (m.includes("failed to fetch")) return "Couldn't reach the server. Check your internet and try again.";
+  return (err&&err.message) || "Something went wrong. Try again.";
+}
+$("authSwitch").onclick=()=>authMode(Auth.mode==="in"?"up":"in");
+$("authForgot").onclick=()=>authMode("reset");
+$("authForm").addEventListener("submit", async e=>{
+  e.preventDefault(); const sb=Auth.sb; if(!sb) return;
+  const email=$("authEmail").value.trim(), password=$("authPass").value, m=Auth.mode, t=AUTH_TEXT[m];
+  if (t.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ authMsg("Type a real email address.","err"); return; }
+  if (t.pass && password.length<6){ authMsg("Your password needs to be at least 6 characters.","err"); return; }
+  const back=location.origin+location.pathname;
+  $("authGo").disabled=true; authMsg("One moment…");
+  try {
+    if (m==="in"){ const {error}=await sb.auth.signInWithPassword({email,password}); if(error) throw error; authMsg(""); }
+    else if (m==="up"){ const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:back}}); if(error) throw error;
+      if (!data.session){ authMode("in"); $("authEmail").value=email; authMsg("Almost done! Check your email for a confirmation link, then come back and sign in.","ok"); } }
+    else if (m==="reset"){ const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:back}); if(error) throw error; authMsg("If that email has an account, a reset link is on its way. Check your inbox.","ok"); }
+    else if (m==="newpass"){ const {error}=await sb.auth.updateUser({password}); if(error) throw error; $("authModal").classList.add("hidden"); toast("Password updated 🔑"); }
+  } catch(err){ authMsg(authFriendly(err),"err"); }
+  finally { $("authGo").disabled=false; }
+});
+$("profSignOut").onclick=async()=>{ if(!Auth.sb) return; if(!(await confirmBox("Sign out of the Hangout?"))) return; await Auth.sb.auth.signOut().catch(()=>{}); location.reload(); };
+
+// a profile made before accounts existed (saved under this browser) moves into the account
+async function migrateLocal(sb, uid){
+  let old=null; try { old=localStorage.getItem("hub_uid"); } catch(e){}
+  if (!old || !/^u_[A-Za-z0-9]{10,40}$/.test(old)) return;
+  const T="hub_docs", now=new Date().toISOString();
+  try {
+    const mine=await sb.from(T).select("id").eq("coll","profiles").eq("id",uid).limit(1);
+    const oldp=await sb.from(T).select("data").eq("coll","profiles").eq("id",old).limit(1);
+    if (!mine.error && !mine.data.length && !oldp.error && oldp.data.length) await sb.from(T).upsert({coll:"profiles",id:uid,data:oldp.data[0].data,updated_at:now});
+    const items=await sb.from(T).select("coll,id,data").eq("data->>uid",old);
+    for (const r of (items.data||[])) await sb.from(T).update({data:{...r.data,uid},updated_at:now}).eq("coll",r.coll).eq("id",r.id);
+    const sc=await sb.from(T).select("data").eq("coll","scores").eq("id",old).limit(1);
+    if (!sc.error && sc.data.length){ const cur=await sb.from(T).select("data").eq("coll","scores").eq("id",uid).limit(1);
+      if (!cur.error && (!cur.data.length || (cur.data[0].data.snake||0) < (sc.data[0].data.snake||0))) await sb.from(T).upsert({coll:"scores",id:uid,data:sc.data[0].data,updated_at:now}); }
+    try { localStorage.removeItem("hub_uid"); } catch(e){}
+  } catch(e){ console.warn("Moving old profile:",e); }
 }
 
 function explainSupa(err){
@@ -1109,7 +1191,7 @@ function explainSupa(err){
   if (c==="42P01"||c==="PGRST205"||m.includes("hub_docs")&&(m.includes("does not exist")||m.includes("could not find")))
     return "Supabase is connected, but the hub_docs table is missing. Run supabase-setup.sql in Supabase → SQL Editor, then reload.";
   if (c==="42501"||m.includes("row-level security")||m.includes("permission denied"))
-    return "Supabase blocked saving (permissions). Run supabase-setup.sql again in the SQL Editor, then reload.";
+    return "Supabase blocked that (permissions). Run supabase-setup.sql in the SQL Editor, then reload.";
   if (m.includes("invalid api key")||m.includes("no api key")||m.includes("jwt")||c==="401")
     return "Supabase rejected the key. Check SUPABASE_ANON_KEY in index.html (use the anon/publishable key).";
   if (m.includes("failed to fetch")||m.includes("networkerror"))
@@ -1118,10 +1200,7 @@ function explainSupa(err){
 }
 let supaShown="";
 function supaProblem(msg){ if (supaShown===msg) return; supaShown=msg; banner(msg); }
-async function supaConnect(){
-  const lib=await loadSupabaseLib();
-  const sb=lib.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {realtime:{params:{eventsPerSecond:40}}});
-  const uid=localUid();
+async function supaConnect(sb, uid){
   const T="hub_docs";
   { const {error}=await sb.from(T).select("id").limit(1); if (error){ const e=new Error(explainSupa(error)); e.friendly=true; throw e; } }
   const split=p=>{ const i=p.indexOf("/"); return [p.slice(0,i), p.slice(i+1)]; };
@@ -1255,12 +1334,32 @@ async function init(){
   goNoConn("Saving isn't set up for this site yet — add your Supabase URL and key to index.html.");
 }
 async function initSupabase(){
-  try {
-    const c=await supaConnect();
-    S.db=c.db; S.uid=c.uid; banner("");
-    wireRoom(c.room);
-    startData(c.db);
-  } catch(e){ console.error(e); goNoConn(e&&e.friendly ? e.message : (e&&/load supabase/i.test(e.message) ? "Couldn't load the Supabase library (cdn.jsdelivr.net). Check your internet or ad blocker, then reload." : explainSupa(e))); }
+  let sb;
+  try { const lib=await loadSupabaseLib();
+    sb=lib.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {realtime:{params:{eventsPerSecond:40}}, auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true}}); }
+  catch(e){ console.error(e); goNoConn("Couldn't load the Supabase library (cdn.jsdelivr.net). Check your internet or ad blocker, then reload."); return; }
+  Auth.sb=sb;
+  let started=false;
+  async function go(session){
+    if (started || !session) return; started=true;
+    Auth.user=session.user;
+    if (Auth.mode!=="newpass") $("authModal").classList.add("hidden");
+    banner("");
+    try {
+      const uid=session.user.id;
+      await migrateLocal(sb, uid);
+      const c=await supaConnect(sb, uid);
+      S.db=c.db; S.uid=uid; wireRoom(c.room); startData(c.db); renderAll();
+    } catch(e){ console.error(e); goNoConn(e&&e.friendly ? e.message : explainSupa(e)); }
+  }
+  sb.auth.onAuthStateChange((ev, session)=>{
+    if (ev==="PASSWORD_RECOVERY"){ authOpen("newpass"); }
+    if (ev==="SIGNED_OUT" && started){ location.reload(); return; }
+    if (session) setTimeout(()=>go(session),0);   // never await Supabase inside this callback
+  });
+  const {data}=await sb.auth.getSession();
+  if (data && data.session) go(data.session);
+  else { banner("Sign in or create an account to join the Hangout."); authOpen("in"); }
 }
 async function initClaude(){
   banner("");
