@@ -1241,7 +1241,7 @@ function startData(db){
   setInterval(()=>{ if(view==="messages"&&!S.editingMsg) renderMessages(); }, 60000);
 }
 const supaReady=()=>!!(SUPABASE_URL && SUPABASE_ANON_KEY);
-// Claude's own viewer blocks outside connections, so Supabase can't work therevgvggvghhg
+// Claude's own viewer blocks outside connections, so Supabase can't work there
 const inClaude=(()=>{ try { const where=location.hostname+" "+document.referrer+" "+(location.ancestorOrigins?[...location.ancestorOrigins].join(" "):""); return /claude\.ai|claude\.com|claudeusercontent|anthropic/i.test(where); } catch(e){ return false; } })();
 async function init(){
   route();
