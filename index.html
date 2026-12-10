@@ -1113,7 +1113,7 @@ function explainSupa(err){
   if (m.includes("invalid api key")||m.includes("no api key")||m.includes("jwt")||c==="401")
     return "Supabase rejected the key. Check SUPABASE_ANON_KEY in index.html (use the anon/publishable key).";
   if (m.includes("failed to fetch")||m.includes("networkerror"))
-    return "Couldn't reach Supabase. Check SUPABASE_URL in index.html, and that the project isn't paused.";
+    return "Couldn't reach Supabase at "+SUPABASE_URL.replace(/^https:\/\//,"")+" — check that this matches the Project URL in Supabase, and that the project is running.";
   return "Supabase error: "+((err&&err.message)||err);
 }
 let supaShown="";
@@ -1241,13 +1241,16 @@ function startData(db){
   setInterval(()=>{ if(view==="messages"&&!S.editingMsg) renderMessages(); }, 60000);
 }
 const supaReady=()=>!!(SUPABASE_URL && SUPABASE_ANON_KEY);
+// Claude's own viewer blocks outside connections, so Supabase can't work there
+const inClaude=(()=>{ try { const where=location.hostname+" "+document.referrer+" "+(location.ancestorOrigins?[...location.ancestorOrigins].join(" "):""); return /claude\.ai|claude\.com|claudeusercontent|anthropic/i.test(where); } catch(e){ return false; } })();
 async function init(){
   route();
   // Inside Claude: use Claude's saving. On your own site (Cloudflare etc.): use Supabase.
-  if (!(window.claude && window.claude.use) && !supaReady()){
+  if (!(window.claude && window.claude.use) && (!supaReady() || inClaude)){
     for (let i=0; i<150 && !(window.claude && window.claude.use); i++) await new Promise(r=>setTimeout(r,100));
   }
   if (window.claude && window.claude.use) return initClaude();
+  if (inClaude){ goNoConn("Saving doesn't work in this preview panel. Open the site from its own link or your Cloudflare site."); return; }
   if (supaReady()) return initSupabase();
   goNoConn("Saving isn't set up for this site yet — add your Supabase URL and key to index.html.");
 }
