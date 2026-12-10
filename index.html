@@ -870,7 +870,7 @@ function renderFlying(){
   const ps=flyingIds(), others=ps.filter(p=>!p.sameTab), n=new Set(ps.map(p=>p.by||p.peer)).size;
   $("flyTag").textContent = n ? "✈ "+n+" FLYING NOW" : "MULTIPLAYER · LIVE";
   const names=[...new Set(others.filter(p=>p.by).map(p=>nick(p.by)))];
-  $("flyCount").textContent = !S.room ? "Multiplayer works on the published page" : others.length ? "In your sky: "+(names.join(", ")||others.length+" pilot"+(others.length>1?"s":"")) : "Nobody else is flying yet — invite your friends!";
+  $("flyCount").textContent = !S.room ? "Multiplayer needs saving to be connected" : others.length ? "In your sky: "+(names.join(", ")||others.length+" pilot"+(others.length>1?"s":"")) : "Nobody else is flying yet — invite your friends!";
   const hf=$("homeFlying"); if (hf){ hf.textContent = n ? "✈ "+n+" flying in Biplane Battle — join them!" : ""; hf.classList.toggle("hidden",!n); }
 }
 function joinBiplane(){ location.hash="#games"; setTimeout(()=>openGame("planes"),0); }
@@ -1086,6 +1086,117 @@ $("cgSave").onclick=async()=>{
   if(ok){ resetCustomForm(); toast("Game saved 🎮"); }
 };
 
+// ---------- Supabase (used when the site runs on your own hosting, e.g. Cloudflare) ----------
+// Paste your project's URL and anon (public) key here. Find them in Supabase → Project Settings → API.
+const SUPABASE_URL = "https://sywdghsawmxqzeuterm.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_bsjGpxg2_SNAtT0E9sSSiQ_F664i7Ka";
+
+function loadSupabaseLib(){
+  return new Promise((res,rej)=>{
+    if (window.supabase && window.supabase.createClient) return res(window.supabase);
+    const s=document.createElement("script"); s.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+    s.onload=()=>res(window.supabase); s.onerror=()=>rej(new Error("Couldn't load Supabase")); document.head.append(s);
+  });
+}
+function localUid(){
+  let id=null; try { id=localStorage.getItem("hub_uid"); } catch(e){}
+  if (!id || !/^u_[A-Za-z0-9]{10,40}$/.test(id)){ id="u_"+Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"[b%62]).join(""); try { localStorage.setItem("hub_uid",id); } catch(e){} }
+  return id;
+}
+
+async function supaConnect(){
+  const lib=await loadSupabaseLib();
+  const sb=lib.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {realtime:{params:{eventsPerSecond:40}}});
+  const uid=localUid();
+  const T="hub_docs";
+  const split=p=>{ const i=p.indexOf("/"); return [p.slice(0,i), p.slice(i+1)]; };
+  const freeze=d=>Object.freeze(JSON.parse(JSON.stringify(d||{})));
+
+  // one live feed for the whole table, handed out to whoever is listening to each collection
+  const listeners={}; // coll -> Set(fn(type,id,data))
+  let changes=sb.channel("hub-docs").on("postgres_changes",{event:"*",schema:"public",table:T},pl=>{
+    const row = pl.eventType==="DELETE" ? pl.old : pl.new; if (!row || !row.coll) return;
+    (listeners[row.coll]||[]).forEach(fn=>fn(pl.eventType, row.id, pl.eventType==="DELETE"?null:row.data));
+  });
+  const live=new Promise(res=>changes.subscribe(st=>{ if (st==="SUBSCRIBED") res(); }));
+  function listen(coll, fn){ (listeners[coll] ||= new Set()).add(fn); return ()=>listeners[coll].delete(fn); }
+  async function check(q){ const {data,error}=await q; if (error) throw new Error(error.message); return data; }
+
+  function docRef(path){
+    const [coll,id]=split(path);
+    return {
+      id,
+      set: d => check(sb.from(T).upsert({coll,id,data:d,updated_at:new Date().toISOString()})),
+      update: async d => { const rows=await check(sb.from(T).select("data").eq("coll",coll).eq("id",id).limit(1));
+        if (!rows.length) throw new Error("That item doesn't exist anymore.");
+        return check(sb.from(T).update({data:{...rows[0].data,...d},updated_at:new Date().toISOString()}).eq("coll",coll).eq("id",id)); },
+      delete: () => check(sb.from(T).delete().eq("coll",coll).eq("id",id)),
+      onSnapshot(cb, err){
+        let cur=null; const emit=()=>cb({exists:cur!==null, id, data:()=>cur, metadata:{fromCache:false}});
+        const off=listen(coll,(type,rid,data)=>{ if (rid!==id) return; cur = type==="DELETE"?null:freeze(data); emit(); });
+        live.then(()=>check(sb.from(T).select("data").eq("coll",coll).eq("id",id).limit(1)))
+          .then(rows=>{ cur=rows.length?freeze(rows[0].data):null; emit(); }).catch(e=>err&&err(e));
+        return off;
+      }
+    };
+  }
+  function query(coll, ord=null, lim=0){
+    return {
+      orderBy:(f,dir="asc")=>query(coll,{f,desc:dir==="desc"},lim),
+      limit:n=>query(coll,ord,n),
+      doc:id=>docRef(coll+"/"+id),
+      onSnapshot(cb, err){
+        const all=new Map();
+        const emit=()=>{ let arr=[...all].map(([id,data])=>({id,data})) ;
+          if (ord) arr.sort((a,b)=>{ const x=a.data[ord.f], y=b.data[ord.f]; const c = x<y?-1:x>y?1:0; return ord.desc?-c:c; });
+          if (lim) arr=arr.slice(0,lim);
+          cb({docs:arr.map(r=>({id:r.id, data:()=>r.data})), metadata:{fromCache:false}}); };
+        let ready=false;
+        const off=listen(coll,(type,id,data)=>{ if (type==="DELETE") all.delete(id); else all.set(id,freeze(data)); if (ready) emit(); });
+        live.then(()=>check(sb.from(T).select("id,data").eq("coll",coll).range(0,4999)))
+          .then(rows=>{ for (const r of rows) if (!all.has(r.id)) all.set(r.id,freeze(r.data)); ready=true; emit(); }).catch(e=>err&&err(e));
+        return off;
+      }
+    };
+  }
+  const db={ doc:docRef, collection:c=>query(c) };
+
+  // ----- who's online / multiplayer, using Supabase Realtime -----
+  const tab=uid+"_"+Math.random().toString(36).slice(2,8);
+  function makeRoom(name){
+    const ch=sb.channel("hub-room-"+name,{config:{presence:{key:tab},broadcast:{self:false}}});
+    let state={}, peersMap=new Map(), cbs=new Set(), joined=false, lastTrack=0, trackTimer=null, lastCast=0, castTimer=null;
+    const list=()=>[...peersMap.values()].map(p=>({...p, sameTab:p.peer===tab}));
+    const fire=()=>{ const peers=list(); cbs.forEach(f=>{ try { f({peers}); } catch(e){} }); };
+    ch.on("presence",{event:"sync"},()=>{
+      const ps=ch.presenceState(), next=new Map();
+      for (const key in ps){ const meta=ps[key][ps[key].length-1]||{}; const old=peersMap.get(key);
+        next.set(key,{peer:key, by:meta.by, kind:"viewer", presence:{...(meta.s||{}), ...(old&&old.fast?{g:old.presence.g}:{})}, fast:old&&old.fast}); }
+      peersMap=next; fire();
+    });
+    ch.on("broadcast",{event:"g"},({payload})=>{ const p=peersMap.get(payload.peer); if (!p) return; p.presence={...p.presence, g:payload.g}; p.fast=true; });
+    const ready=new Promise(res=>ch.subscribe(st=>{ if (st==="SUBSCRIBED"){ joined=true; res(); } }));
+    const track=()=>{ clearTimeout(trackTimer); trackTimer=null; lastTrack=Date.now(); const s={...state}; delete s.g; ch.track({by:uid, s}).catch(()=>{}); };
+    const cast=()=>{ clearTimeout(castTimer); castTimer=null; lastCast=Date.now(); ch.send({type:"broadcast",event:"g",payload:{peer:tab,g:state.g}}).catch(()=>{}); };
+    return {
+      async presence(obj){
+        const gOnly = Object.keys(obj).length===1 && "g" in obj;
+        for (const k in obj){ if (obj[k]==null) delete state[k]; else state[k]=obj[k]; }
+        await ready;
+        if ("g" in obj){ const wait=66-(Date.now()-lastCast); if (wait<=0) cast(); else if (!castTimer) castTimer=setTimeout(cast,wait); }
+        if (!gOnly){ const wait=800-(Date.now()-lastTrack); if (wait<=0) track(); else if (!trackTimer) trackTimer=setTimeout(track,wait); }
+        else if (!lastTrack) track();
+      },
+      onPeers(cb){ cbs.add(cb); if (joined) cb({peers:list()}); return ()=>cbs.delete(cb); },
+      peers:()=>list(),
+      async join(n){ const r=makeRoom(n); await r.presence({}); return r; },
+      async leave(){ clearTimeout(trackTimer); clearTimeout(castTimer); try { await ch.untrack(); } catch(e){} sb.removeChannel(ch); }
+    };
+  }
+  const room=makeRoom("main");
+  return {db, room, uid};
+}
+
 // ---------- data wiring ----------
 function sub(query, key, map, after){
   const t = setTimeout(()=>{ if(!S.loaded[key]) banner("Having trouble reaching saved data — what you see may be out of date."); }, 10000);
@@ -1095,20 +1206,12 @@ function sub(query, key, map, after){
   }, err=>{ clearTimeout(t); console.error(key,err); S.loaded[key]=true; renderAll(); });
 }
 const str=(v,n)=>typeof v==="string"?v.slice(0,n):"";
-async function init(){
-  route();
-  // the Claude connection can arrive a moment after the page starts, so wait for it instead of giving up straight away
-  for (let i=0; i<150 && !(window.claude && window.claude.use); i++) await new Promise(r=>setTimeout(r,100));
-  if (!window.claude || !window.claude.use){ goNoConn("Couldn't connect to saving. Try reloading the page, or open it from its own link."); return; }
-  banner("");
-  claude.use("room").then(room=>{ if(!room) return; S.room=room;
-    room.presence({here:1}).catch(()=>{});
-    room.onPeers(ch=>{ const n=new Set(ch.peers.filter(p=>p.kind==="viewer").map(p=>p.by||p.peer)).size; $("onlineCount").textContent = n>1 ? n+" online" : "just you"; renderFlying(); }, ()=>{});
-  });
-  const [db,user] = await Promise.all([claude.use("db"),claude.use("user")]);
-  S.db=db; S.user=user;
-  if (!db){ goNoConn("Saved data isn't available — make sure you're signed in to Claude, then reload."); return; }
-  if (user){ try { S.uid = await user.id(); } catch(e){} try { const c = await user.can("data.write"); if (c===false){ S.canWrite=false; banner("You can view everything here, but to post you need edit access — ask the owner to invite you."); } } catch(e){} }
+function wireRoom(room){
+  S.room=room;
+  room.presence({here:1}).catch(()=>{});
+  room.onPeers(ch=>{ const n=new Set(ch.peers.filter(p=>p.kind==="viewer").map(p=>p.by||p.peer)).size; $("onlineCount").textContent = n>1 ? n+" online" : "just you"; renderFlying(); }, ()=>{});
+}
+function startData(db){
   sub(db.collection("profiles"),"profiles",docs=>{ const m={}; for(const d of docs) m[d.id]={nick:str(d.nick,24)||"Someone",avatar:str(d.avatar,60000),color:d.color}; S.profiles=m; },
     snap=>{ if(!snap.metadata.fromCache && !S.profilesLoaded){ S.profilesLoaded=true; if(S.uid && S.canWrite && !S.profiles[S.uid]) openProfile(); } });
   sub(db.collection("messages").orderBy("ts","desc").limit(300),"messages",docs=>{ S.messages=docs.filter(d=>typeof d.text==="string").map(d=>({id:d.id,uid:d.uid,text:d.text.slice(0,2000),ts:+d.ts||0,edited:+d.edited||0,invite:d.invite==="biplane"?"biplane":""})).reverse(); });
@@ -1119,6 +1222,34 @@ async function init(){
   db.doc("games/chess").onSnapshot(s=>{ S.loaded.chess=true; S.chess=s.exists?s.data():null; if(view==="games"&&game==="chess") Chess.render(); }, ()=>{ S.loaded.chess=true; });
   db.doc("games/ttt").onSnapshot(s=>{ S.loaded.ttt=true; S.ttt=s.exists?s.data():null; if(view==="games"&&game==="ttt") renderTTT(); }, ()=>{ S.loaded.ttt=true; });
   setInterval(()=>{ if(view==="messages"&&!S.editingMsg) renderMessages(); }, 60000);
+}
+const supaReady=()=>!!(SUPABASE_URL && SUPABASE_ANON_KEY);
+async function init(){
+  route();
+  // Inside Claude: use Claude's saving. On your own site (Cloudflare etc.): use Supabase.
+  if (!(window.claude && window.claude.use) && !supaReady()){
+    for (let i=0; i<150 && !(window.claude && window.claude.use); i++) await new Promise(r=>setTimeout(r,100));
+  }
+  if (window.claude && window.claude.use) return initClaude();
+  if (supaReady()) return initSupabase();
+  goNoConn("Saving isn't set up for this site yet — add your Supabase URL and key to index.html.");
+}
+async function initSupabase(){
+  try {
+    const c=await supaConnect();
+    S.db=c.db; S.uid=c.uid; banner("");
+    wireRoom(c.room);
+    startData(c.db);
+  } catch(e){ console.error(e); goNoConn("Couldn't connect to Supabase. Check the URL and key in index.html, and that the hub_docs table exists."); }
+}
+async function initClaude(){
+  banner("");
+  claude.use("room").then(room=>{ if(room) wireRoom(room); });
+  const [db,user] = await Promise.all([claude.use("db"),claude.use("user")]);
+  S.db=db; S.user=user;
+  if (!db){ goNoConn("Saved data isn't available — make sure you're signed in to Claude, then reload."); return; }
+  if (user){ try { S.uid = await user.id(); } catch(e){} try { const c = await user.can("data.write"); if (c===false){ S.canWrite=false; banner("You can view everything here, but to post you need edit access — ask the owner to invite you."); } } catch(e){} }
+  startData(db);
 }
 init();
 </script>
